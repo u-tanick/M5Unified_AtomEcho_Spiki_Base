@@ -63,9 +63,14 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
 const char *SSID = "Buffalo-UK-24";
 const char *PASSWORD = "catWalk59@bflo24";
 
+// Static IP Configuration
+IPAddress local_IP(192, 168, 11, 50);
+IPAddress gateway(192, 168, 11, 1);
+IPAddress subnet(255, 255, 255, 0);
+IPAddress primaryDNS(8, 8, 8, 8);   // optional
+IPAddress secondaryDNS(8, 8, 4, 4); // optional
+
 // サーボ設定
-Servo myServo;
-#define SERVO_PIN 26 // Grove Port (Yellow Wire)
 
 // LEDストリップのピン番号
 #define LED_PIN     27
@@ -77,8 +82,6 @@ Servo myServo;
 #define COLOR_ORDER GRB
 // FastLEDライブラリの初期化
 CRGB leds[NUM_LEDS];
-
-const char *URL="http://gitfile.oss-cn-beijing.aliyuncs.com/11-fanfare.mp3";
 
 // CRGB::Pink
 // CRGB::Yellow
@@ -97,40 +100,7 @@ void set_led_color(CRGB col){
 static constexpr uint8_t m5spk_virtual_channel = 0;
 static AudioOutputM5Speaker out(&M5.Speaker, m5spk_virtual_channel);
 AudioGeneratorMP3 *mp3;
-AudioFileSourceICYStream *file;
-AudioFileSourceBuffer *buff;
 AudioFileSourceSPIFFS *fileFS;
-
-void playMP3(AudioFileSourceBuffer *buff){
-  mp3->begin(buff, &out);
-}
-
-// Called when a metadata event occurs (i.e. an ID3 tag, an ICY block, etc.
-void MDCallback(void *cbData, const char *type, bool isUnicode, const char *string)
-{
-  const char *ptr = reinterpret_cast<const char *>(cbData);
-  (void) isUnicode; // Punt this ball for now
-  // Note that the type and string may be in PROGMEM, so copy them to RAM for printf
-  char s1[32], s2[64];
-  strncpy_P(s1, type, sizeof(s1));
-  s1[sizeof(s1)-1]=0;
-  strncpy_P(s2, string, sizeof(s2));
-  s2[sizeof(s2)-1]=0;
-  Serial.printf("METADATA(%s) '%s' = '%s'\n", ptr, s1, s2);
-  Serial.flush();
-}
-
-// Called when there's a warning or error (like a buffer underflow or decode hiccup)
-void StatusCallback(void *cbData, int code, const char *string)
-{
-  const char *ptr = reinterpret_cast<const char *>(cbData);
-  // Note that the string may be in PROGMEM, so copy it to RAM for printf
-  char s1[64];
-  strncpy_P(s1, string, sizeof(s1));
-  s1[sizeof(s1)-1]=0;
-  Serial.printf("STATUS(%s) '%d' = '%s'\n", ptr, code, s1);
-  Serial.flush();
-}
 
 void setup()
 {
@@ -161,7 +131,13 @@ void setup()
   Serial.println("Connecting to WiFi");
   WiFi.disconnect();
   WiFi.softAPdisconnect(true);
-  WiFi.mode(WIFI_STA);  
+  WiFi.mode(WIFI_STA);
+  
+  // Apply Static IP
+  if (!WiFi.config(local_IP, gateway, subnet, primaryDNS, secondaryDNS)) {
+    Serial.println("STA Failed to configure");
+  }
+  
   WiFi.begin(SSID, PASSWORD);
 
   M5.update();
@@ -283,7 +259,7 @@ void loop()
   if (mp3->isRunning()) {
     if (!mp3->loop()) {
       mp3->stop();
-      if(file != nullptr){delete file; file = nullptr;}
+      
       Serial.println("mp3 stop");
       set_led_color(CRGB::Black);
     }
