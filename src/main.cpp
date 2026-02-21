@@ -24,7 +24,7 @@ void performBtnAAction() {
 #ifdef USE_SERVO
     servoManager.startMotion();
 #endif
-    audioManager.playRandomMP3();
+    audioManager.play();
 }
 
 void setup() {
@@ -45,6 +45,21 @@ void setup() {
 
     // Set callbacks
     webServerManager.setBtnACallback(performBtnAAction);
+
+    webServerManager.setAudioModeCallback([](const String& mode, const String& file) {
+        if (mode == "random") {
+            audioManager.setPlaybackMode(PlaybackMode::RANDOM);
+            Serial.println("Audio mode: RANDOM");
+        } else if (mode == "single") {
+            audioManager.setPlaybackMode(PlaybackMode::SINGLE);
+            if (file.length() > 0) {
+                audioManager.setSingleFile(file);
+                Serial.printf("Audio mode: SINGLE, file: %s\n", file.c_str());
+            } else {
+                Serial.println("Audio mode: SINGLE, but no file specified.");
+            }
+        }
+    });
     
     audioManager.setOnPlaybackEnded([]() {
         ledManager.stopRainbow();

@@ -49,18 +49,52 @@ void AudioManager::playRandomMP3() {
         selectedFile = "/mp3" + selectedFile;
     }
   
-    Serial.printf("Playing: %s\n", selectedFile.c_str());
+    playFile(selectedFile);
+}
+
+void AudioManager::playMP3(const String& filename) {
+    String path = filename;
+    if (!path.startsWith("/")) {
+        path = "/mp3/" + path;
+    } else if (!path.startsWith("/mp3/")) {
+        path = "/mp3" + path;
+    }
+    playFile(path);
+}
+
+void AudioManager::playFile(const String& path) {
+    Serial.printf("Playing: %s\n", path.c_str());
 
     if (fileFS) {
         delete fileFS;
         fileFS = nullptr;
     }
-    fileFS = new AudioFileSourceSPIFFS(selectedFile.c_str());
+    fileFS = new AudioFileSourceSPIFFS(path.c_str());
   
     // M5.Speaker must be active
     M5.Speaker.begin(); 
     if (mp3->isRunning()) mp3->stop();
     mp3->begin(fileFS, out);
+}
+
+void AudioManager::setPlaybackMode(PlaybackMode mode) {
+    this->mode = mode;
+}
+
+void AudioManager::setSingleFile(const String& filename) {
+    this->singleFileName = filename;
+}
+
+void AudioManager::play() {
+    if (mode == PlaybackMode::RANDOM) {
+        playRandomMP3();
+    } else {
+        if (singleFileName.length() > 0) {
+            playMP3(singleFileName);
+        } else {
+            Serial.println("No single file selected");
+        }
+    }
 }
 
 void AudioManager::stop() {
