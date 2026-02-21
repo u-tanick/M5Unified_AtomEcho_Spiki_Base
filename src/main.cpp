@@ -73,6 +73,19 @@ IPAddress secondaryDNS(8, 8, 4, 4); // optional
 #define SERVO_PIN 26 // Grove Port (Yellow Wire)
 Servo myServo;
 
+// 非同期サーボ制御用変数
+bool servoActive = false;
+unsigned long servoStartTime = 0;
+unsigned long lastServoUpdate = 0;
+int servoDirection = 0;
+const unsigned long SERVO_DURATION = 3000;
+
+// サーボ回転速度設定 (FS90R: 90=停止)
+// 0(最速) <--- 90(停止) ---> 180(最速)
+// 速度を落とす場合は 90 に近づけてください (例: 80, 100)
+const int SERVO_SPEED_A = 75;   // 方向A (0~89)
+const int SERVO_SPEED_B = 105; // 方向B (91~180)
+
 // LEDストリップのピン番号
 #define LED_PIN     27
 // LEDストリップのLED数
@@ -206,7 +219,7 @@ void playRandomMP3() {
   Serial.printf("Playing: %s\n", selectedFile.c_str());
 
   if (fileFS) {
-     fileFS->close();
+     // fileFS->close(); // AudioFileSourceSPIFFS destructor might handle this
      delete fileFS;
   }
   fileFS = new AudioFileSourceSPIFFS(selectedFile.c_str());
@@ -220,16 +233,11 @@ void performBtnAAction() {
   M5.Speaker.tone(1000, 100);
   
 #ifdef USE_SERVO
-  // サーボ動作テスト (FS90R)
-  // 0: Max speed one direction, 180: Max speed other direction, 90: Stop
-  myServo.write(0);   // Rotate
-  delay(300);
-  myServo.write(180); // Reverse
-  delay(300);
-  myServo.write(90);  // Stop
-  delay(200);
+  // サーボ動作開始（非同期）
+  servoActive = true;
+  servoStartTime = millis();
+  lastServoUpdate = 0; // すぐに動くようにトリガー
 #endif
-  // M5.Speaker.end(); // Do not stop speaker if we want to play MP3 immediately after
 
   if (mp3->isRunning()) mp3->stop();
   playRandomMP3();
@@ -246,8 +254,6 @@ void handleBtnA() {
 
 void loop()
 {
-  static int lastms = 0;
-  
   server.handleClient();
   M5.update();
   
@@ -257,6 +263,20 @@ void loop()
     performBtnAAction();
   }
 
+  // サーボ非同期制御
+  if (servoActive) {
+    if (millis() - servoStartTime > SERVO_DURATION) {
+       myServo.write(90); // Stop
+       servoActive = false;
+    } else {
+       if (millis() - lastServoUpdate > 1000) { // 1秒間隔で反転
+         lastServoUpdate = millis();
+         servoDirection = !servoDirection;
+         myServo.write(servoDirection ? SERVO_SPEED_A : SERVO_SPEED_B);
+       }
+    }
+  }
+
   if (mp3->isRunning()) {
     if (!mp3->loop()) {
       mp3->stop();
@@ -264,6 +284,6 @@ void loop()
       Serial.println("mp3 stop");
       set_led_color(CRGB::Black);
     }
-    delay(1);
+    // delay(1); // ループを遅くしないように削除、または最小限に
   }
 }
