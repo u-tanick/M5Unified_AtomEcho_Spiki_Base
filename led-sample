@@ -1,0 +1,75 @@
+#include <Arduino.h>
+#include <M5Unified.h>
+
+// ==================================
+// for LED
+#include <FastLED.h>
+#define ATOM_LED_PIN  27      // ATOM Lite本体のLED用
+#define NEOPIXEL_PIN  26      // NeoPixel LED用
+#define ATOM_NUM_LEDS 1       // Atom LED
+#define NEOTAPE_NUM_LEDS 29   // TAPE LED
+
+static CRGB atom_leds[ATOM_NUM_LEDS];
+static CRGB extra_leds[NEOTAPE_NUM_LEDS];
+
+uint8_t gHue = 0;             // Initial tone value.
+
+bool isLedON = false;  // サーボ動作のフラグ
+
+// Atom本体のLEDを光らせる用の関数
+void setLed(CRGB color)
+{
+// change RGB to GRB
+uint8_t t = color.r;
+color.r = color.g;
+color.g = t;
+atom_leds[0] = color;
+FastLED.show();
+}
+
+// LED点灯開始
+void startLED() {
+isLedON = true;
+}
+
+// LED点灯モード制御
+void flashLedMode() {
+fill_rainbow_circular(extra_leds, NEOTAPE_NUM_LEDS, gHue, 7);
+FastLED.show();  // Updated LED color.
+EVERY_N_MILLISECONDS(20)
+{
+    gHue++;
+}  // The program is executed every 20 milliseconds.
+}
+// ================================== End
+
+void setup() {
+  // 設定用の情報を抽出
+  auto cfg = M5.config();
+  // M5Stackをcfgの設定で初期化
+  M5.begin(cfg);
+
+  // ---------------------------------------------------------------
+  // LEDの初期化
+  // ---------------------------------------------------------------
+    FastLED.addLeds<WS2811, ATOM_LED_PIN, RGB>(atom_leds, ATOM_NUM_LEDS);
+    FastLED.addLeds<WS2811, NEOPIXEL_PIN, RGB>(extra_leds, NEOTAPE_NUM_LEDS);
+ 
+}
+
+void loop() {
+  M5.update();
+
+  // === ボタンAが押されたらテスト動作モードの開始/停止を切り替え ===
+  if (M5.BtnA.wasPressed()) {
+    if (!isLedON) {
+        startLED();
+    } else {
+      FastLED.clear();  // Set All LED Black color.
+      FastLED.show();   // Updated LED color.
+      isLedON = false;
+    }
+  }
+
+  if (isLedON) flashLedMode();
+}
