@@ -21,8 +21,6 @@
 #include <ESP32Servo.h>
 #include <WebServer.h>
 
-// #define USE_SERVO
-
 WebServer server(80);
 bool webBtnAPressed = false;
 
@@ -71,6 +69,9 @@ IPAddress primaryDNS(8, 8, 8, 8);   // optional
 IPAddress secondaryDNS(8, 8, 4, 4); // optional
 
 // サーボ設定
+#define USE_SERVO
+#define SERVO_PIN 26 // Grove Port (Yellow Wire)
+Servo myServo;
 
 // LEDストリップのピン番号
 #define LED_PIN     27
