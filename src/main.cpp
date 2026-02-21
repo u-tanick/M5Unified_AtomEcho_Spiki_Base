@@ -19,9 +19,47 @@
 #include <deque>
 #include <FastLED.h>
 #include <ESP32Servo.h>
+#include <WebServer.h>
 
-//const char *SSID = "YOUR_WIFI_SSID";
-//const char *PASSWORD = "YOUR_WIFI_PASSWORD";
+// #define USE_SERVO
+
+WebServer server(80);
+bool webBtnAPressed = false;
+
+void handleRoot();
+void handleBtnA();
+void performBtnAAction();
+void playRandomMP3();
+
+static const char INDEX_HTML[] PROGMEM = R"rawliteral(
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>M5Atom Echo Controller</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
+    button { padding: 15px 30px; font-size: 20px; cursor: pointer; background-color: #007bff; color: white; border: none; border-radius: 5px; }
+    button:active { background-color: #0056b3; }
+  </style>
+</head>
+<body>
+  <h1>M5Atom Echo Controller</h1>
+  <button onclick="triggerBtnA()">Play Random MP3</button>
+  <script>
+    function triggerBtnA() {
+      fetch('/trigger_btn_a')
+        .then(response => {
+           console.log('Button A Action Triggered');
+        })
+        .catch(error => console.error('Error:', error));
+    }
+  </script>
+</body>
+</html>
+)rawliteral";
+
 const char *SSID = "Buffalo-UK-24";
 const char *PASSWORD = "catWalk59@bflo24";
 
@@ -132,6 +170,8 @@ void setup()
     delay(1000);   
   }
   Serial.println("Connected");
+  Serial.print("IP Address: ");
+  Serial.println(WiFi.localIP());
   set_led_color(CRGB::Black);
 
   M5.Speaker.setVolume(200);
@@ -140,19 +180,19 @@ void setup()
 //   mp3->RegisterStatusCB(StatusCallback, (void*)"mp3");
 //   mp3->begin(buff, &out);
 
-  // サーボ初期化
+#ifdef USE_SERVO
+// サーボ初期化
   myServo.setPeriodHertz(50); // Standard 50hz servo
   // FS90R Pulse Width Range: 700us - 2300us (Approx)
   // 90 = Stop, <90 = Rotate CW/CCW, >90 = Rotate CCW/CW
   myServo.attach(SERVO_PIN, 700, 2300); 
   myServo.write(90); // Stop
+#endif
 
-  // // ジェスチャユニット初期設定
-  // while(paj.begin() != 0){
-  //   Serial.println("initial PAJ7620U2 failure!");
-  //   delay(500);
-  // }
-  // Serial.println("PAJ7620U2 initialized");
+server.on("/", handleRoot);
+  server.on("/trigger_btn_a", handleBtnA);
+  server.begin();
+  Serial.println("HTTP server started");
 }
 
 void playRandomMP3() {
@@ -199,47 +239,45 @@ void playRandomMP3() {
   mp3->begin(fileFS, &out);
 }
 
+void performBtnAAction() {
+  M5.Speaker.tone(1000, 100);
+  
+#ifdef USE_SERVO
+  // サーボ動作テスト (FS90R)
+  // 0: Max speed one direction, 180: Max speed other direction, 90: Stop
+  myServo.write(0);   // Rotate
+  delay(300);
+  myServo.write(180); // Reverse
+  delay(300);
+  myServo.write(90);  // Stop
+  delay(200);
+#endif
+  // M5.Speaker.end(); // Do not stop speaker if we want to play MP3 immediately after
+
+  if (mp3->isRunning()) mp3->stop();
+  playRandomMP3();
+}
+
+void handleRoot() {
+  server.send(200, "text/html", INDEX_HTML);
+}
+
+void handleBtnA() {
+  webBtnAPressed = true;
+  server.send(200, "text/plain", "OK");
+}
+
 void loop()
 {
   static int lastms = 0;
-
-  // // ジェスチャユニット設定
-  // DFRobot_PAJ7620U2::eGesture_t gesture = paj.getGesture();
-  // if(gesture != paj.eGestureNone ){
-  // /* 
-  //   * "None","Right","Left", "Up", "Down", "Forward", "Backward", "Clockwise", "Anti-Clockwise", "Wave",
-  //   * "WaveSlowlyDisorder", "WaveSlowlyLeftRight", "WaveSlowlyUpDown", "WaveSlowlyForwardBackward"
-  // */
-  //   String description  = paj.gestureDescription(gesture);
-  //   Serial.println("Gesture = " + description);
-
-  //   String response = exec_VVOX(1);
-  //   if(response != "") {
-  //     set_led_color(CRGB::Blue);
-  //     //M5.Speaker.begin();
-  //     Voicevox_tts((char*)response.c_str(), (char*)TTS_PARMS.c_str());             
-  //   }
-  // }
-
+  
+  server.handleClient();
   M5.update();
-  if (M5.BtnA.wasPressed())
+  
+  if (M5.BtnA.wasPressed() || webBtnAPressed)
   {
-    M5.Speaker.tone(1000, 100);
-    
-    // サーボ動作テスト (FS90R)
-    // 0: Max speed one direction, 180: Max speed other direction, 90: Stop
-    myServo.write(0);   // Rotate
-    delay(300);
-    myServo.write(180); // Reverse
-    delay(300);
-    myServo.write(90);  // Stop
-
-    delay(200);
-
-    // M5.Speaker.end(); // Do not stop speaker if we want to play MP3 immediately after
-
-    if (mp3->isRunning()) mp3->stop();
-    playRandomMP3();
+    webBtnAPressed = false;
+    performBtnAAction();
   }
 
   if (mp3->isRunning()) {
