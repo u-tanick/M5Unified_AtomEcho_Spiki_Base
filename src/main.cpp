@@ -64,6 +64,8 @@ Servo myServo;
 
 // 非同期サーボ制御用変数
 bool servoActive = false;
+bool rainbowActive = false; // 虹色モードフラグ
+uint8_t gHue = 0; // 虹色アニメーション用色相
 unsigned long servoStartTime = 0;
 unsigned long lastServoUpdate = 0;
 int servoDirection = 0;
@@ -77,14 +79,21 @@ const int SERVO_SPEED_B = 105; // 方向B (91~180)
 
 // LEDストリップのピン番号
 #define LED_PIN     27
+// 外部LEDテープ用ピン番号 (Grove白線)
+#define EXT_LED_PIN 32
+
 // LEDストリップのLED数
 #define NUM_LEDS    1
+// 外部LEDテープのLED数 (必要に応じて変更してください)
+#define NUM_EXT_LEDS 30
+
 // 明るさ
 #define BRIGHTNESS 180
 // LEDストリップの色の並び順
 #define COLOR_ORDER GRB
 // FastLEDライブラリの初期化
 CRGB leds[NUM_LEDS];
+CRGB ext_leds[NUM_EXT_LEDS];
 
 // CRGB::Pink
 // CRGB::Yellow
@@ -96,6 +105,7 @@ CRGB leds[NUM_LEDS];
 // CRGB::MediumBlue
 void set_led_color(CRGB col){
   leds[0] = col;
+  fill_solid(ext_leds, NUM_EXT_LEDS, col);
   FastLED.show();
 }
 
@@ -127,6 +137,9 @@ void setup()
   SPIFFS.begin(true);
 
   FastLED.addLeds<SK6812, LED_PIN, COLOR_ORDER>(leds, NUM_LEDS);
+  // 外部LEDテープの初期化 (M5Stack用テープは一般的にSK6812またはWS2812)
+  FastLED.addLeds<SK6812, EXT_LED_PIN, COLOR_ORDER>(ext_leds, NUM_EXT_LEDS);
+  
   FastLED.setBrightness(BRIGHTNESS);
   FastLED.show();
   set_led_color(CRGB::Green);
@@ -220,6 +233,7 @@ void playRandomMP3() {
 
 void performBtnAAction() {
   M5.Speaker.tone(1000, 100);
+  rainbowActive = true; // 虹色モード開始
   
 #ifdef USE_SERVO
   // サーボ動作開始（非同期）
@@ -271,8 +285,17 @@ void loop()
       mp3->stop();
       
       Serial.println("mp3 stop");
+      rainbowActive = false; // 虹色モード終了
       set_led_color(CRGB::Black);
     }
     // delay(1); // ループを遅くしないように削除、または最小限に
+  }
+
+  // 虹色アニメーション処理
+  if (rainbowActive) {
+    fill_rainbow(ext_leds, NUM_EXT_LEDS, gHue, 7); // 外部LEDテープ (7は虹の幅)
+    leds[0] = CHSV(gHue, 255, 255); // 内蔵LEDも連動
+    FastLED.show();
+    EVERY_N_MILLISECONDS(20) { gHue++; } // 色を変化させる
   }
 }
