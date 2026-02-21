@@ -10,6 +10,10 @@
 #include <ESP32Servo.h>
 #include <FastLED.h>
 
+//機能仕様フラグ
+#define USE_SERVO     // サーボ
+#define USE_EXT_LED   // 外部LED
+
 WebServer server(80);
 bool webBtnAPressed = false;
 
@@ -58,9 +62,19 @@ IPAddress primaryDNS(8, 8, 8, 8);   // optional
 IPAddress secondaryDNS(8, 8, 4, 4); // optional
 
 // サーボ設定
-#define USE_SERVO
 #define SERVO_PIN 26 // Grove Port (Yellow Wire)
+
+// 外部LED設定
+#ifdef USE_EXT_LED
+// 外部LEDテープ用ピン番号 (Grove白線)
+#define EXT_LED_PIN 32
+// 外部LEDテープのLED数 (必要に応じて変更してください)
+#define NUM_EXT_LEDS 30
+#endif
+
+#ifdef USE_SERVO
 Servo myServo;
+#endif
 
 // 非同期サーボ制御用変数
 bool servoActive = false;
@@ -78,16 +92,11 @@ const int SERVO_SPEED_A = 75;   // 方向A (0~89)
 const int SERVO_SPEED_B = 105; // 方向B (91~180)
 
 // LED設定
-#define USE_EXT_LED
 // LEDストリップのピン番号
 #define LED_PIN     27
-// 外部LEDテープ用ピン番号 (Grove白線)
-#define EXT_LED_PIN 32
 
 // LEDストリップのLED数
 #define NUM_LEDS    1
-// 外部LEDテープのLED数 (必要に応じて変更してください)
-#define NUM_EXT_LEDS 30
 
 // 明るさ
 #define BRIGHTNESS 180
@@ -95,7 +104,9 @@ const int SERVO_SPEED_B = 105; // 方向B (91~180)
 #define COLOR_ORDER GRB
 // FastLEDライブラリの初期化
 CRGB leds[NUM_LEDS];
+#ifdef USE_EXT_LED
 CRGB ext_leds[NUM_EXT_LEDS];
+#endif
 
 // CRGB::Pink
 // CRGB::Yellow
@@ -107,7 +118,9 @@ CRGB ext_leds[NUM_EXT_LEDS];
 // CRGB::MediumBlue
 void set_led_color(CRGB col){
   leds[0] = col;
+#ifdef USE_EXT_LED
   fill_solid(ext_leds, NUM_EXT_LEDS, col);
+#endif
   FastLED.show();
 }
 
@@ -140,7 +153,9 @@ void setup()
 
   FastLED.addLeds<SK6812, LED_PIN, COLOR_ORDER>(leds, NUM_LEDS);
   // 外部LEDテープの初期化 (SK6812に戻す)
+#ifdef USE_EXT_LED
   FastLED.addLeds<SK6812, EXT_LED_PIN, COLOR_ORDER>(ext_leds, NUM_EXT_LEDS);
+#endif
   
   FastLED.setBrightness(BRIGHTNESS);
   FastLED.show();
@@ -269,6 +284,7 @@ void loop()
   }
 
   // サーボ非同期制御
+#ifdef USE_SERVO
   if (servoActive) {
     if (millis() - servoStartTime > SERVO_DURATION) {
        myServo.write(90); // Stop
@@ -281,6 +297,7 @@ void loop()
        }
     }
   }
+#endif
 
   if (mp3->isRunning()) {
     if (!mp3->loop()) {
@@ -296,10 +313,12 @@ void loop()
   // 虹色アニメーション処理 (Rainbow Cycle)
   if (rainbowActive) {
     // テープ全体で虹が一周するように色相の差分(deltaHue)を計算
+#ifdef USE_EXT_LED
     uint8_t deltaHue = 256 / NUM_EXT_LEDS;
     if (deltaHue == 0) deltaHue = 1;
 
     fill_rainbow(ext_leds, NUM_EXT_LEDS, gHue, deltaHue);
+#endif
     
     // 内蔵LEDも連動（サイクルの先頭の色）
     leds[0] = CHSV(gHue, 255, 255);
