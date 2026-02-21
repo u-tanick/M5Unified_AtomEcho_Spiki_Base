@@ -1,25 +1,14 @@
 #include <Arduino.h>
 #include <M5Unified.h>
-#include <M5GFX.h>
 #include <SPIFFS.h>
-
-#include <AudioOutput.h>
-#include "AudioFileSourceICYStream.h"
-#include "AudioFileSourceBuffer.h"
+#include "AudioFileSourceSPIFFS.h"
 #include "AudioGeneratorMP3.h"
 #include "AudioOutputM5Speaker.h"
-#include "AudioFileSourceHTTPSStream.h"
-#include "AudioFileSourceSPIFFS.h"
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
-#include "rootCACertificate.h"
-#include "rootCAgoogle.h"
-#include <ArduinoJson.h>
-#include "Audio.h"
-#include <deque>
-#include <FastLED.h>
-#include <ESP32Servo.h>
 #include <WebServer.h>
+#include <ESP32Servo.h>
+#include <FastLED.h>
 
 WebServer server(80);
 bool webBtnAPressed = false;
