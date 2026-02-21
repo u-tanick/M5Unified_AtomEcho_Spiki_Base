@@ -77,6 +77,8 @@ const unsigned long SERVO_DURATION = 3000;
 const int SERVO_SPEED_A = 75;   // 方向A (0~89)
 const int SERVO_SPEED_B = 105; // 方向B (91~180)
 
+// LED設定
+#define USE_EXT_LED
 // LEDストリップのピン番号
 #define LED_PIN     27
 // 外部LEDテープ用ピン番号 (Grove白線)
@@ -137,7 +139,7 @@ void setup()
   SPIFFS.begin(true);
 
   FastLED.addLeds<SK6812, LED_PIN, COLOR_ORDER>(leds, NUM_LEDS);
-  // 外部LEDテープの初期化 (M5Stack用テープは一般的にSK6812またはWS2812)
+  // 外部LEDテープの初期化 (SK6812に戻す)
   FastLED.addLeds<SK6812, EXT_LED_PIN, COLOR_ORDER>(ext_leds, NUM_EXT_LEDS);
   
   FastLED.setBrightness(BRIGHTNESS);
@@ -291,11 +293,22 @@ void loop()
     // delay(1); // ループを遅くしないように削除、または最小限に
   }
 
-  // 虹色アニメーション処理
+  // 虹色アニメーション処理 (Rainbow Cycle)
   if (rainbowActive) {
-    fill_rainbow(ext_leds, NUM_EXT_LEDS, gHue, 7); // 外部LEDテープ (7は虹の幅)
-    leds[0] = CHSV(gHue, 255, 255); // 内蔵LEDも連動
+    // テープ全体で虹が一周するように色相の差分(deltaHue)を計算
+    uint8_t deltaHue = 256 / NUM_EXT_LEDS;
+    if (deltaHue == 0) deltaHue = 1;
+
+    fill_rainbow(ext_leds, NUM_EXT_LEDS, gHue, deltaHue);
+    
+    // 内蔵LEDも連動（サイクルの先頭の色）
+    leds[0] = CHSV(gHue, 255, 255);
+    
     FastLED.show();
-    EVERY_N_MILLISECONDS(20) { gHue++; } // 色を変化させる
+    
+    // アニメーション速度調整
+    EVERY_N_MILLISECONDS(20) { 
+      gHue++; // 色相を回転
+    }
   }
 }
