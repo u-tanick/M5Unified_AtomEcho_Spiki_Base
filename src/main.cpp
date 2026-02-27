@@ -19,7 +19,9 @@ ServoManager servoManager;
 LedManager ledManager;
 
 void performBtnAAction() {
+    Serial.println("Action Triggered");
     M5.Speaker.tone(1000, 100);
+    delay(150); // Wait for tone to finish to prevent I2S conflict with MP3
     ledManager.startRainbow();
 #ifdef USE_SERVO
     servoManager.startMotion();
@@ -46,24 +48,48 @@ void setup() {
     // Set callbacks
     webServerManager.setBtnACallback(performBtnAAction);
 
-    webServerManager.setAudioModeCallback([](const String& mode, const String& file) {
-        if (mode == "random") {
-            audioManager.setPlaybackMode(PlaybackMode::RANDOM);
-            Serial.println("Audio mode: RANDOM");
-        } else if (mode == "single") {
-            audioManager.setPlaybackMode(PlaybackMode::SINGLE);
-            if (file.length() > 0) {
-                audioManager.setSingleFile(file);
-                Serial.printf("Audio mode: SINGLE, file: %s\n", file.c_str());
+    webServerManager.setAudioModeCallback([](const String& mode, const String& files_str) {
+        if (mode == "random_all") {
+            audioManager.setPlaybackMode(PlaybackMode::RANDOM_ALL);
+            Serial.println("Audio mode: RANDOM_ALL");
+        } else if (mode == "random_specified") {
+            audioManager.setPlaybackMode(PlaybackMode::RANDOM_SPECIFIED);
+            if (files_str.length() > 0) {
+                std::vector<String> fileList;
+                int start = 0;
+                int end = files_str.indexOf(',');
+                while (end != -1) {
+                    String f = files_str.substring(start, end);
+                    f.trim();
+                    if (f.length() > 0) fileList.push_back(f);
+                    start = end + 1;
+                    end = files_str.indexOf(',', start);
+                }
+                String f = files_str.substring(start);
+                f.trim();
+                if (f.length() > 0) fileList.push_back(f);
+                
+                audioManager.setSpecifiedFiles(fileList);
+                Serial.printf("Audio mode: RANDOM_SPECIFIED, files: %s\n", files_str.c_str());
             } else {
-                Serial.println("Audio mode: SINGLE, but no file specified.");
+                Serial.println("Audio mode: RANDOM_SPECIFIED, but no files specified.");
             }
         }
     });
     
     audioManager.setOnPlaybackEnded([]() {
+        Serial.println("Audio playback ended.");
+#ifndef USE_SERVO
+        ledManager.stopRainbow();
+#endif
+    });
+
+#ifdef USE_SERVO
+    servoManager.setOnMotionEnded([]() {
+        Serial.println("Servo motion ended.");
         ledManager.stopRainbow();
     });
+#endif
 }
 
 void loop() {

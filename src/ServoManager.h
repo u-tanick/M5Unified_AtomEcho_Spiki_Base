@@ -1,6 +1,7 @@
 #pragma once
 #include <Arduino.h>
 #include <ESP32Servo.h>
+#include <functional>
 
 class ServoManager {
 public:
@@ -9,6 +10,7 @@ public:
     void startMotion();
     void stopMotion();
     bool isActive();
+    void setOnMotionEnded(std::function<void()> callback);
 
 private:
     Servo myServo;
@@ -16,6 +18,7 @@ private:
     unsigned long servoStartTime = 0;
     unsigned long lastServoUpdate = 0;
     int servoDirection = 0;
+    std::function<void()> onMotionEnded;
 
     static const int SERVO_PIN = 26; // Grove Port (Yellow Wire)
     static const unsigned long SERVO_DURATION = 3000;

@@ -12,6 +12,7 @@ const char WebServerManager::INDEX_HTML[] PROGMEM = R"rawliteral(
     body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
     button { padding: 15px 30px; font-size: 20px; cursor: pointer; background-color: #007bff; color: white; border: none; border-radius: 5px; }
     button:active { background-color: #0056b3; }
+    input[type="text"] { padding: 10px; font-size: 16px; width: 80%; max-width: 300px; margin: 10px 0; }
   </style>
 </head>
 <body>
@@ -20,11 +21,11 @@ const char WebServerManager::INDEX_HTML[] PROGMEM = R"rawliteral(
   <hr>
   <h3>Audio Settings</h3>
   <form id="audioForm" onsubmit="event.preventDefault(); setAudioMode();">
-    <input type="radio" id="random" name="mode" value="random" checked>
-    <label for="random">Random</label>
-    <input type="radio" id="single" name="mode" value="single">
-    <label for="single">Single</label>
-    <input type="text" id="file" name="file" placeholder="filename.mp3">
+    <input type="radio" id="random_all" name="mode" value="random_all" checked>
+    <label for="random_all">Random All</label>
+    <input type="radio" id="random_specified" name="mode" value="random_specified">
+    <label for="random_specified">Random Specified</label><br>
+    <input type="text" id="files" name="files" placeholder="aau.mp3,chuayo.mp3"><br>
     <button type="submit">Set Mode</button>
   </form>
   <script>
@@ -35,8 +36,8 @@ const char WebServerManager::INDEX_HTML[] PROGMEM = R"rawliteral(
     }
     function setAudioMode() {
       const mode = document.querySelector('input[name="mode"]:checked').value;
-      const file = document.getElementById('file').value;
-      fetch(`/set_audio_mode?mode=${mode}&file=${file}`)
+      const files = document.getElementById('files').value;
+      fetch(`/set_audio_mode?mode=${mode}&files=${encodeURIComponent(files)}`)
         .then(response => console.log('Audio Mode Set'))
         .catch(error => console.error('Error:', error));
     }
@@ -81,9 +82,9 @@ void WebServerManager::handleBtnA() {
 void WebServerManager::handleSetAudioMode() {
     if (server.hasArg("mode")) {
         String mode = server.arg("mode");
-        String file = server.hasArg("file") ? server.arg("file") : "";
+        String files = server.hasArg("files") ? server.arg("files") : "";
         if (onAudioModeChanged) {
-            onAudioModeChanged(mode, file);
+            onAudioModeChanged(mode, files);
         }
     }
     server.send(200, "text/plain", "OK");

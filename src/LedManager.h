@@ -17,7 +17,8 @@ private:
     static const int NUM_LEDS = 1;
 #ifdef USE_EXTERNAL_LED
     static const int EXT_LED_PIN = 32;
-    static const int NUM_EXT_LEDS = 29;
+    // static const int NUM_EXT_LEDS = 29; // strip
+    static const int NUM_EXT_LEDS = 37; // hex
 #endif
     static const int BRIGHTNESS = 180;
     

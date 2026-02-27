@@ -6,11 +6,7 @@
 #include "AudioGeneratorMP3.h"
 #include "AudioOutputM5Speaker.h"
 #include <vector>
-
-enum class PlaybackMode {
-    RANDOM,
-    SINGLE
-};
+#include "Config.h"
 
 class AudioManager {
 public:
@@ -19,9 +15,10 @@ public:
     void loop();
     void play();
     void playRandomMP3();
+    void playSpecifiedMP3s();
     void playMP3(const String& filename);
     void setPlaybackMode(PlaybackMode mode);
-    void setSingleFile(const String& filename);
+    void setSpecifiedFiles(const std::vector<String>& files);
     void stop();
     bool isRunning();
     void setOnPlaybackEnded(std::function<void()> callback);
@@ -33,6 +30,6 @@ private:
     AudioOutputM5Speaker *out;
     static constexpr uint8_t m5spk_virtual_channel = 0;
     std::function<void()> onPlaybackEnded;
-    PlaybackMode mode = PlaybackMode::RANDOM;
-    String singleFileName;
+    PlaybackMode mode;
+    std::vector<String> specifiedFiles;
 };

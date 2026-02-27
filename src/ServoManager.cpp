@@ -14,9 +14,18 @@ void ServoManager::startMotion() {
     lastServoUpdate = 0; // すぐに動くようにトリガー
 }
 
+void ServoManager::setOnMotionEnded(std::function<void()> callback) {
+    onMotionEnded = callback;
+}
+
 void ServoManager::stopMotion() {
     myServo.write(90); // Stop
-    servoActive = false;
+    if (servoActive) {
+        servoActive = false;
+        if (onMotionEnded) {
+            onMotionEnded();
+        }
+    }
 }
 
 bool ServoManager::isActive() {
