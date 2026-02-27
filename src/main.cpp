@@ -1,5 +1,8 @@
 #include <Arduino.h>
 #include <M5Unified.h>
+#include <esp_now.h>
+#include <WiFi.h>
+#include <esp_idf_version.h>
 
 #include "Config.h"
 #include "WifiManager.h"
@@ -29,6 +32,36 @@ void performBtnAAction() {
     audioManager.play();
 }
 
+// --- ESP-NOW Settings ---
+typedef struct esp_now_message {
+    int command; // e.g., 1 to trigger the action
+} esp_now_message;
+
+esp_now_message incomingData;
+volatile bool actionPending = false;
+
+// callback function that will be executed when data is received
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+void OnDataReceived(const esp_now_recv_info_t *info, const uint8_t *data, int data_len) {
+    const uint8_t *mac_addr = info->src_addr;
+#else
+void OnDataReceived(const uint8_t *mac_addr, const uint8_t *data, int data_len) {
+#endif
+    if (data_len == sizeof(esp_now_message)) {
+        memcpy(&incomingData, data, sizeof(incomingData));
+        Serial.printf("ESP-NOW received command: %d from MAC: %02X:%02X:%02X:%02X:%02X:%02X\n", 
+                      incomingData.command, mac_addr[0], mac_addr[1], mac_addr[2], mac_addr[3], mac_addr[4], mac_addr[5]);
+        
+        // Trigger action based on command
+        if (incomingData.command == 1) {
+            actionPending = true;
+        }
+    } else {
+        Serial.println("ESP-NOW: Received data size mismatch.");
+    }
+}
+// ------------------------
+
 void setup() {
     auto cfg = M5.config();
     cfg.external_spk = true;
@@ -38,6 +71,18 @@ void setup() {
     ledManager.setup();      // Start Green
     wifiManager.setup();     // Blocking connect
     ledManager.setColor(CRGB::Black); // Turn off after connect
+
+    // Init ESP-NOW
+    if (esp_now_init() != ESP_OK) {
+        Serial.println("Error initializing ESP-NOW");
+    } else {
+        Serial.println("ESP-NOW Initialized");
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+        esp_now_register_recv_cb(OnDataReceived);
+#else
+        esp_now_register_recv_cb((esp_now_recv_cb_t)OnDataReceived);
+#endif
+    }
 
 #ifdef USE_SERVO
     servoManager.setup();
@@ -102,7 +147,8 @@ void loop() {
     ledManager.loop();
     audioManager.loop();
 
-    if (M5.BtnA.wasPressed()) {
+    if (M5.BtnA.wasPressed() || actionPending) {
+        actionPending = false;
         performBtnAAction();
     }
     
